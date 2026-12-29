@@ -46,6 +46,9 @@ public final class Checks {
         check("mode:2 7 XOR 3 =","4");
         check("mode:2 8 AND 3 =","0");
         check("mode:2 1 ≪ 3 =","8");
+        check("mode:2 1 ≪ 1 ± =","Ошибка");
+        check("mode:2 1 ≪ 2 1 4 7 4 8 3 6 4 8 =","Ошибка");
+        check("mode:2 1 ≪ 2 1 4 7 4 8 3 6 4 7 =","0");
         check("mode:2 word:3 1 ± ≫ 1 =","-1");
         check("mode:2 word:3 shift:1 1 ± ≫ 1 =","127");
         check("mode:2 word:3 shift:2 1 ≫ 1 =","-128");

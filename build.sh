@@ -15,7 +15,7 @@ mkdir -p build/{gen,classes} out
 find src build/gen -name '*.java' > build/sources
 javac -encoding UTF-8 --release 11 -cp "$jar" -d build/classes @build/sources
 jar cf build/code.jar -C build/classes .
-"$tools/d8" --lib "$jar" --min-api 31 --output build build/code.jar
+"$tools/d8" --lib "$jar" --min-api 23 --output build build/code.jar
 (cd build && zip -q base.apk classes.dex)
 "$tools/zipalign" -f 4 build/base.apk build/aligned.apk
 if [[ -z "${KEYSTORE:-}" ]]; then

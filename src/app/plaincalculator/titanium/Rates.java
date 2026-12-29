@@ -32,7 +32,7 @@ final class Rates {
         }
     }
     String date(String a,String b) {
-        String d=dates.getOrDefault(a,""), e=dates.getOrDefault(b,"");
+        String d=dates.containsKey(a)?dates.get(a):"", e=dates.containsKey(b)?dates.get(b):"";
         return d.isEmpty() || d.equals(e) ? e : e.isEmpty() ? d : d+" / "+e;
     }
 
@@ -57,8 +57,10 @@ final class Rates {
             if (mode==5) parseNBK(body); else parseWorld(body);
             if (!units.containsKey("USD") || !units.containsKey("EUR") || units.size()<5) return false;
             SharedPreferences.Editor store=prefs.edit().clear();
-            units.forEach((k,v)->store.putString(k,v.toString()));
-            dates.forEach((k,v)->store.putString("@"+k,v));
+            for (Map.Entry<String,BigDecimal> row:units.entrySet())
+                store.putString(row.getKey(),row.getValue().toString());
+            for (Map.Entry<String,String> row:dates.entrySet())
+                store.putString("@"+row.getKey(),row.getValue());
             return store.putLong("updated",System.currentTimeMillis()).commit();
         } catch (Exception ignored) {
             return false;

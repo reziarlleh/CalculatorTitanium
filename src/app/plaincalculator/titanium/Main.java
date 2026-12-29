@@ -3,6 +3,7 @@ package app.plaincalculator.titanium;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Insets;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
@@ -12,19 +13,23 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
     private final Runnable redraw=this::draw;
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().setDecorFitsSystemWindows(false);
         host=new FrameLayout(this);
         host.setBackgroundColor(0xffaebcc7);
+        if (Build.VERSION.SDK_INT>=30) configureInsets();
+        host.addOnLayoutChangeListener((v,l,t,r,bottom,ol,ot,or,ob)->{
+            if (r-l!=or-ol || bottom-t!=ob-ot) schedule();
+        });
+        setContentView(host);
+    }
+    @android.annotation.TargetApi(30)
+    private void configureInsets() {
+        getWindow().setDecorFitsSystemWindows(false);
         host.setOnApplyWindowInsetsListener((v,i)->{
             Insets pads=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
             v.setPadding(pads.left,pads.top,pads.right,pads.bottom);
             schedule();
             return i;
         });
-        host.addOnLayoutChangeListener((v,l,t,r,bottom,ol,ot,or,ob)->{
-            if (r-l!=or-ol || bottom-t!=ob-ot) schedule();
-        });
-        setContentView(host);
     }
     private void schedule() {
         host.removeCallbacks(redraw);

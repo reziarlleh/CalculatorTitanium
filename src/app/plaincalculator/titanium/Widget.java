@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -34,16 +35,21 @@ public final class Widget extends AppWidgetProvider {
     private static void update(Context ctx,int id) {
         AppWidgetManager manager=AppWidgetManager.getInstance(ctx);
         Bundle opts=manager.getAppWidgetOptions(id);
-        ArrayList<SizeF> sizes=opts.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
-        if (sizes!=null && !sizes.isEmpty() && sizes.size()<=4) {
+        ArrayList<SizeF> sizes=Build.VERSION.SDK_INT>=31
+            ? opts.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES) : null;
+        if (Build.VERSION.SDK_INT>=31 && sizes!=null && !sizes.isEmpty() && sizes.size()<=4) {
             Map<SizeF,RemoteViews> views=new LinkedHashMap<>();
             for (SizeF size:sizes)
                 views.put(size,new Panel(ctx,id,size.getWidth(),size.getHeight()).render());
             manager.updateAppWidget(id,new RemoteViews(views));
         } else {
-            int w=opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,270);
-            int h=opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,340);
-            manager.updateAppWidget(id,new Panel(ctx,id,w,h).render());
+            int minW=opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,270);
+            int maxH=opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,340);
+            int maxW=opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,minW);
+            int minH=opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,maxH);
+            RemoteViews portrait=new Panel(ctx,id,minW,maxH).render();
+            manager.updateAppWidget(id,minW==maxW && minH==maxH ? portrait :
+                new RemoteViews(new Panel(ctx,id,maxW,minH).render(),portrait));
         }
     }
     @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids) {
@@ -53,7 +59,10 @@ public final class Widget extends AppWidgetProvider {
         update(c,id);
     }
     @Override public void onDeleted(Context c,int[] ids) {
-        for (int id:ids) c.deleteSharedPreferences("panel"+id);
+        for (int id:ids) {
+            if (Build.VERSION.SDK_INT>=24) c.deleteSharedPreferences("panel"+id);
+            else prefs(c,id).edit().clear().apply();
+        }
     }
     @Override public void onReceive(Context ctx,Intent intent) {
         if (!"app.plaincalculator.titanium.KEY".equals(intent.getAction())) {

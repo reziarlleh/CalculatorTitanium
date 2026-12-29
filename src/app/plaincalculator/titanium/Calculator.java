@@ -227,8 +227,8 @@ final class Calculator {
             case "XOR": return a.xor(b);
         }
         int w=width(), shift=index("shift");
-        int count=b.intValueExact();
-        if (count<0) throw new ArithmeticException();
+        if (b.signum()<0 || b.bitLength()>31) throw new ArithmeticException();
+        int count=b.intValue();
         boolean left=op.equals("≪");
         BigInteger u=a.mod(BigInteger.ONE.shiftLeft(w));
         if (shift<2) {

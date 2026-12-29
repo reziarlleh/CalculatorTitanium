@@ -3,10 +3,14 @@ package app.plaincalculator.titanium;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Paint;
+import android.net.Uri;
+import android.os.Build;
 import android.util.TypedValue;
 import android.widget.RemoteViews;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.Map;
 import static app.plaincalculator.titanium.Calculator.*;
 
@@ -18,6 +22,14 @@ final class Panel {
     private final int id;
     private final RemoteViews panel;
     private final float width, height;
+    private final Paint measure=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final ArrayList<LegacyLine> legacyLines=new ArrayList<>();
+    private static final class LegacyLine {
+        final RemoteViews view;
+        final float maxSize;
+        LegacyLine(RemoteViews view,float maxSize) { this.view=view; this.maxSize=maxSize; }
+    }
+    private float displayHeight;
     private float cell;
 
     Panel(Context ctx,int widgetId,float w,float h) {
@@ -31,7 +43,7 @@ final class Panel {
         boolean pick=key.startsWith("?");
         Intent intent=new Intent(context,pick ? Picker.class : Widget.class);
         intent.setAction("app.plaincalculator.titanium.KEY");
-        intent.setIdentifier("titanium:"+id+":"+key);
+        intent.setData(Uri.fromParts("titanium",id+":"+key,null));
         intent.putExtra("id",id).putExtra("key",key);
         int flags=PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
         return pick ? PendingIntent.getActivity(context,0,intent,flags)
@@ -40,8 +52,9 @@ final class Panel {
     RemoteViews render() {
         panel.removeAllViews(R.id.lcd); panel.removeAllViews(R.id.pad);
         panel.setTextViewText(R.id.title,"☰    "+MODES[c.mode()]+"  ▾");
-        panel.setTextViewTextSize(R.id.title,DP,Math.min(19,Math.max(12,width/22)));
-        panel.setViewLayoutHeight(R.id.title,Math.max(22,Math.min(44,height*.08f)),DP);
+        float titleHeight=Math.max(22,Math.min(44,height*.08f));
+        displayHeight=height-titleHeight-3;
+        sizeText(panel,R.id.title,titleHeight,Math.min(19,Math.max(12,width/22)));
         panel.setOnClickPendingIntent(R.id.title,action("?mode"));
         if (c.mode()>=3) converter();
         else {
@@ -53,14 +66,40 @@ final class Panel {
             else if (c.mode()==1) scientific();
             else programmer();
         }
+        if (!legacyLines.isEmpty()) {
+            // Android 6 and 7 lack TextView auto-sizing. Fit each weighted LCD row.
+            float rowSize=Math.max(8,displayHeight/legacyLines.size()*.78f);
+            for (LegacyLine line:legacyLines) {
+                line.view.setTextViewTextSize(R.id.line,DP,Math.min(rowSize,line.maxSize));
+                panel.addView(R.id.lcd,line.view);
+            }
+        }
         return panel;
+    }
+    private void sizeText(RemoteViews view,int id,float h,float font) {
+        view.setTextViewTextSize(id,DP,font);
+        if (Build.VERSION.SDK_INT>=31) {
+            view.setViewLayoutHeight(id,h,DP);
+        } else {
+            // Earlier RemoteViews can size a wrap_content TextView using pixel padding.
+            float density=context.getResources().getDisplayMetrics().density;
+            measure.setTextSize(font*density);
+            int padding=Math.max(0,Math.round(h*density)-measure.getFontMetricsInt(null));
+            view.setViewPadding(id,id==R.id.title?Math.round(5*density):0,padding/2,0,padding-padding/2);
+        }
     }
     private void line(String label,String action,int color,int layout) {
         RemoteViews text=view(layout);
         text.setTextViewText(R.id.line,label);
         text.setTextColor(R.id.line,color);
         if (action!=null) text.setOnClickPendingIntent(R.id.line,action(action));
-        panel.addView(R.id.lcd,text);
+        if (Build.VERSION.SDK_INT>=26) panel.addView(R.id.lcd,text);
+        else {
+            float max=layout==R.layout.line ? 64 : layout==R.layout.amount ? 36 : 17;
+            measure.setTextSize(max);
+            float fit=max*(width-22)/Math.max(1,measure.measureText(label));
+            legacyLines.add(new LegacyLine(text,Math.max(8,Math.min(max,fit))));
+        }
     }
     private void simple() {
         cell=Math.min(width*.17f,height*.73f/6.65f);
@@ -126,6 +165,7 @@ final class Panel {
         RemoteViews r=view(R.layout.row);
         String[] list=items.split(" ");
         float h=Math.max(10,cell*scale-2), w=width/list.length-3;
+        displayHeight-=h+2;
         for (String token:list) {
             String[] split=token.split("~");
             String label=split[0],key=split[split.length-1];
@@ -144,12 +184,11 @@ final class Panel {
             int bg=caption?0:active?R.drawable.gold:op?R.drawable.op:off?0:num?R.drawable.digit:R.drawable.aux_key;
             int ink=off?0xff8895a1:op?WHITE:(key.equals("AC")||key.equals("C")&&c.mode()!=2)?0xff9b382c:INK;
             RemoteViews button=view(R.layout.key);
-            button.setViewLayoutHeight(R.id.key,h,DP);
             button.setInt(R.id.key,"setBackgroundResource",bg);
             button.setTextViewText(R.id.key,label);
             button.setTextColor(R.id.key,ink);
             float font=Math.min(h*(caption?.76f:num||op||active?.53f:.43f),w/(.69f*label.length()+.15f));
-            button.setTextViewTextSize(R.id.key,DP,Math.min(38,font));
+            sizeText(button,R.id.key,h,Math.min(38,font));
             if (!caption && !off) button.setOnClickPendingIntent(R.id.key,action(key));
             r.addView(R.id.row,button);
         }
