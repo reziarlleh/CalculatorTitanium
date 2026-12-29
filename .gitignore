@@ -1,0 +1,15 @@
+/build/
+/out/
+/.repowise/
+.env
+.env.local
+*.apk
+*.aab
+*.idsig
+*.jks
+*.p12
+*.keystore
+*.class
+local.properties
+.idea/
+.gradle/
